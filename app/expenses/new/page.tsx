@@ -3,34 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Expense = {
-  id: string;
-  name: string;
-  amount: number;
-  date: string;
-  category: string;
-  notes?: string;
-  paymentMethod?: string;
-};
-
-const STORAGE_KEY = "expenses";
-
-function loadExpenses(): Expense[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return [];
-  try {
-    return JSON.parse(raw) as Expense[];
-  } catch {
-    return [];
-  }
-}
-
-function saveExpenses(expenses: Expense[]) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
-}
-
 export default function NewExpensePage() {
   const router = useRouter();
 
@@ -41,8 +13,9 @@ export default function NewExpensePage() {
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -51,21 +24,32 @@ export default function NewExpensePage() {
       return;
     }
 
-    const newExpense: Expense = {
-      id: Date.now().toString(),
-      name,
-      amount: Number(amount),
-      date,
-      category,
-      notes: notes || undefined,
-      paymentMethod: paymentMethod || undefined,
-    };
+    setLoading(true);
+    try {
+      const res = await fetch("/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          amount: Number(amount),
+          date,
+          category,
+          notes,
+          paymentMethod,
+        }),
+      });
 
-    const existing = loadExpenses();
-    const updated = [...existing, newExpense];
-    saveExpenses(updated);
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Gagal menyimpan pengeluaran");
+      }
 
-    router.push("/expenses");
+      router.push("/expenses");
+    } catch (err: any) {
+      setError(err.message || "Terjadi kesalahan.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -75,6 +59,9 @@ export default function NewExpensePage() {
           <div className="card card-form border-0">
             <div className="card-body p-4 p-md-5">
               <h2 className="mb-1 fw-bold text-gradient">Form Pengeluaran</h2>
+              <p className="text-muted mb-4">
+                Masukkan detail pengeluaran yang ingin kamu catat.
+              </p>
 
               {error && (
                 <div className="alert alert-danger py-2 small">{error}</div>
@@ -164,11 +151,16 @@ export default function NewExpensePage() {
                     type="button"
                     className="btn btn-outline-purple"
                     onClick={() => router.back()}
+                    disabled={loading}
                   >
                     Kembali
                   </button>
-                  <button type="submit" className="btn btn-gradient-primary">
-                    Simpan Pengeluaran
+                  <button
+                    type="submit"
+                    className="btn btn-gradient-primary"
+                    disabled={loading}
+                  >
+                    {loading ? "Menyimpan..." : "Simpan Pengeluaran"}
                   </button>
                 </div>
               </form>

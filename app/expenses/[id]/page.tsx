@@ -4,103 +4,112 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 type Expense = {
-  id: string;
+  id: number;
   name: string;
   amount: number;
   date: string;
   category: string;
-  notes?: string;
-  paymentMethod?: string;
+  notes: string | null;
+  paymentMethod: string | null;
 };
-
-const STORAGE_KEY = "expenses";
-
-function loadExpenses(): Expense[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return [];
-  try {
-    return JSON.parse(raw) as Expense[];
-  } catch {
-    return [];
-  }
-}
-
-function saveExpenses(expenses: Expense[]) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
-}
 
 export default function ExpenseDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [original, setOriginal] = useState<Expense | null>(null);
 
-  // field yang bisa diedit (fokus ke data selain nama & tanggal)
   const [amount, setAmount] = useState<number | "">("");
   const [category, setCategory] = useState("");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadDetail = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/expenses/${params.id}`);
+      if (!res.ok) {
+        throw new Error("Gagal memuat data pengeluaran.");
+      }
+      const data: Expense = await res.json();
+      setOriginal(data);
+      setAmount(data.amount);
+      setCategory(data.category);
+      setNotes(data.notes ?? "");
+      setPaymentMethod(data.paymentMethod ?? "");
+    } catch (err: any) {
+      setError(err.message || "Terjadi kesalahan.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const all = loadExpenses();
-    const found = all.find((e) => e.id === params.id);
-    if (!found) {
-      setError("Data pengeluaran tidak ditemukan.");
-      return;
-    }
-    setOriginal(found);
-    setAmount(found.amount);
-    setCategory(found.category);
-    setNotes(found.notes ?? "");
-    setPaymentMethod(found.paymentMethod ?? "");
+    loadDetail();
   }, [params.id]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!original) return;
-    setError(null);
-
     if (!amount || !category) {
       setError("Jumlah dan kategori tidak boleh kosong.");
       return;
     }
 
-    const all = loadExpenses();
-    const idx = all.findIndex((e) => e.id === original.id);
-    if (idx === -1) {
-      setError("Gagal menyimpan: data tidak ditemukan.");
-      return;
+    try {
+      const res = await fetch(`/api/expenses/${original.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: Number(amount),
+          category,
+          notes,
+          paymentMethod,
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error("Gagal menyimpan perubahan.");
+      }
+
+      const updated: Expense = await res.json();
+      setOriginal(updated);
+      alert("Perubahan berhasil disimpan.");
+    } catch (err: any) {
+      setError(err.message || "Terjadi kesalahan saat menyimpan.");
     }
-
-    all[idx] = {
-      ...original,
-      amount: Number(amount),
-      category,
-      notes: notes || undefined,
-      paymentMethod: paymentMethod || undefined,
-    };
-
-    saveExpenses(all);
-    setOriginal(all[idx]);
-    alert("Perubahan berhasil disimpan.");
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!original) return;
     const confirmed = confirm("Yakin ingin menghapus pengeluaran ini?");
     if (!confirmed) return;
 
-    const all = loadExpenses();
-    const next = all.filter((e) => e.id !== original.id);
-    saveExpenses(next);
-    router.push("/expenses");
+    try {
+      const res = await fetch(`/api/expenses/${original.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        throw new Error("Gagal menghapus pengeluaran.");
+      }
+      router.push("/expenses");
+    } catch (err: any) {
+      alert(err.message || "Terjadi kesalahan saat menghapus.");
+    }
   };
 
-  if (!original && !error) {
+  if (loading) {
     return (
       <div className="container">
         <p>Memuat data pengeluaran...</p>
+      </div>
+    );
+  }
+
+  if (error && !original) {
+    return (
+      <div className="container">
+        <div className="alert alert-danger mt-3">{error}</div>
       </div>
     );
   }
@@ -138,12 +147,6 @@ export default function ExpenseDetailPage() {
 
               {original && (
                 <>
-                  <p className="mb-3 small text-muted">
-                    Halaman ini menampilkan dan mengedit data{" "}
-                    <strong>selain nama dan tanggal</strong> pengeluaran, yaitu
-                    jumlah, kategori, metode pembayaran, dan catatan.
-                  </p>
-
                   <div className="row g-3">
                     <div className="col-md-6">
                       <label className="form-label">Jumlah (Rp)</label>

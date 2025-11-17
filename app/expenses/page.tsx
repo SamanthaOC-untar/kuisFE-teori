@@ -4,50 +4,55 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 type Expense = {
-  id: string;
+  id: number;
   name: string;
   amount: number;
   date: string;
   category: string;
-  notes?: string;
-  paymentMethod?: string;
+  notes: string | null;
+  paymentMethod: string | null;
 };
-
-const STORAGE_KEY = "expenses";
-
-function loadExpenses(): Expense[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return [];
-  try {
-    return JSON.parse(raw) as Expense[];
-  } catch {
-    return [];
-  }
-}
-
-function saveExpenses(expenses: Expense[]) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
-}
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch("/api/expenses");
+      if (!res.ok) {
+        throw new Error("Gagal memuat data pengeluaran");
+      }
+      const data: Expense[] = await res.json();
+      setExpenses(data);
+    } catch (err: any) {
+      setError(err.message || "Terjadi kesalahan.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const data = loadExpenses();
-    // urutkan dari tanggal terbaru
-    data.sort((a, b) => b.date.localeCompare(a.date));
-    setExpenses(data);
+    loadData();
   }, []);
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: number) => {
     const confirmed = confirm("Yakin ingin menghapus pengeluaran ini?");
     if (!confirmed) return;
 
-    const next = expenses.filter((e) => e.id !== id);
-    setExpenses(next);
-    saveExpenses(next);
+    try {
+      const res = await fetch(`/api/expenses/${id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        throw new Error("Gagal menghapus pengeluaran");
+      }
+      setExpenses((prev) => prev.filter((e) => e.id !== id));
+    } catch (err: any) {
+      alert(err.message || "Terjadi kesalahan saat menghapus.");
+    }
   };
 
   return (
@@ -63,13 +68,20 @@ export default function ExpensesPage() {
         </Link>
       </div>
 
-      {expenses.length === 0 ? (
+      {loading && <p>Sedang memuat data...</p>}
+      {error && (
+        <div className="alert alert-danger py-2 small my-2">{error}</div>
+      )}
+
+      {!loading && !error && expenses.length === 0 && (
         <div className="empty-state card border-0">
           <div className="card-body text-center">
             <p className="mb-2">Belum ada pengeluaran yang tercatat.</p>
           </div>
         </div>
-      ) : (
+      )}
+
+      {!loading && !error && expenses.length > 0 && (
         <div className="row g-3">
           {expenses.map((expense) => (
             <div className="col-md-6 col-lg-4" key={expense.id}>
