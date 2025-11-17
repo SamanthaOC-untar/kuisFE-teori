@@ -45,6 +45,14 @@ export async function PUT(request: Request, { params }: RouteParams) {
       );
     }
 
+    const existing = await prisma.expense.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Data pengeluaran tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
     const updated = await prisma.expense.update({
       where: { id },
       data: {
@@ -69,9 +77,15 @@ export async function DELETE(_req: Request, { params }: RouteParams) {
   const id = Number(params.id);
 
   try {
-    await prisma.expense.delete({
-      where: { id },
-    });
+    const existing = await prisma.expense.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Data pengeluaran tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    await prisma.expense.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
   } catch (error) {

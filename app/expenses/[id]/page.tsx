@@ -1,3 +1,4 @@
+// app/expenses/[id]/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,8 +17,8 @@ type Expense = {
 export default function ExpenseDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const [original, setOriginal] = useState<Expense | null>(null);
 
+  const [original, setOriginal] = useState<Expense | null>(null);
   const [amount, setAmount] = useState<number | "">("");
   const [category, setCategory] = useState("");
   const [notes, setNotes] = useState("");
@@ -28,16 +29,21 @@ export default function ExpenseDetailPage() {
   const loadDetail = async () => {
     try {
       setLoading(true);
+      setError(null);
+
       const res = await fetch(`/api/expenses/${params.id}`);
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        throw new Error("Gagal memuat data pengeluaran.");
+        throw new Error(data.error || "Gagal memuat data pengeluaran.");
       }
-      const data: Expense = await res.json();
-      setOriginal(data);
-      setAmount(data.amount);
-      setCategory(data.category);
-      setNotes(data.notes ?? "");
-      setPaymentMethod(data.paymentMethod ?? "");
+
+      const exp = data as Expense;
+      setOriginal(exp);
+      setAmount(exp.amount);
+      setCategory(exp.category);
+      setNotes(exp.notes ?? "");
+      setPaymentMethod(exp.paymentMethod ?? "");
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan.");
     } finally {
@@ -47,6 +53,7 @@ export default function ExpenseDetailPage() {
 
   useEffect(() => {
     loadDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id]);
 
   const handleSave = async () => {
@@ -57,6 +64,8 @@ export default function ExpenseDetailPage() {
     }
 
     try {
+      setError(null);
+
       const res = await fetch(`/api/expenses/${original.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -68,11 +77,13 @@ export default function ExpenseDetailPage() {
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        throw new Error("Gagal menyimpan perubahan.");
+        throw new Error(data.error || "Gagal menyimpan perubahan.");
       }
 
-      const updated: Expense = await res.json();
+      const updated = data as Expense;
       setOriginal(updated);
       alert("Perubahan berhasil disimpan.");
     } catch (err: any) {
@@ -89,9 +100,13 @@ export default function ExpenseDetailPage() {
       const res = await fetch(`/api/expenses/${original.id}`, {
         method: "DELETE",
       });
+
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        throw new Error("Gagal menghapus pengeluaran.");
+        throw new Error(data.error || "Gagal menghapus pengeluaran.");
       }
+
       router.push("/expenses");
     } catch (err: any) {
       alert(err.message || "Terjadi kesalahan saat menghapus.");
@@ -147,6 +162,12 @@ export default function ExpenseDetailPage() {
 
               {original && (
                 <>
+                  <p className="mb-3 small text-muted">
+                    Halaman ini mengedit data{" "}
+                    <strong>selain nama dan tanggal</strong>: jumlah, kategori,
+                    metode pembayaran, dan catatan.
+                  </p>
+
                   <div className="row g-3">
                     <div className="col-md-6">
                       <label className="form-label">Jumlah (Rp)</label>

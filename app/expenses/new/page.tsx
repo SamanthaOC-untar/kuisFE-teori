@@ -1,3 +1,4 @@
+// app/expenses/new/page.tsx
 "use client";
 
 import { useState } from "react";
@@ -39,9 +40,10 @@ export default function NewExpensePage() {
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Gagal menyimpan pengeluaran");
+        throw new Error(data.error || "Gagal menyimpan pengeluaran.");
       }
 
       router.push("/expenses");
@@ -87,7 +89,9 @@ export default function NewExpensePage() {
                     placeholder="Contoh: 25000"
                     value={amount}
                     onChange={(e) =>
-                      setAmount(e.target.value === "" ? "" : Number(e.target.value))
+                      setAmount(
+                        e.target.value === "" ? "" : Number(e.target.value)
+                      )
                     }
                     min={0}
                   />
@@ -121,7 +125,9 @@ export default function NewExpensePage() {
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label">Metode Pembayaran (opsional)</label>
+                  <label className="form-label">
+                    Metode Pembayaran (opsional)
+                  </label>
                   <select
                     className="form-select"
                     value={paymentMethod}

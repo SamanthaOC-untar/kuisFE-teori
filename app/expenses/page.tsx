@@ -1,3 +1,4 @@
+// app/expenses/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -21,12 +22,18 @@ export default function ExpensesPage() {
   const loadData = async () => {
     try {
       setLoading(true);
+      setError(null);
+
       const res = await fetch("/api/expenses");
+      const data = await res.json().catch(() => []);
+
       if (!res.ok) {
-        throw new Error("Gagal memuat data pengeluaran");
+        throw new Error(
+          (data as any).error || "Gagal memuat data pengeluaran."
+        );
       }
-      const data: Expense[] = await res.json();
-      setExpenses(data);
+
+      setExpenses(data as Expense[]);
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan.");
     } finally {
@@ -43,12 +50,13 @@ export default function ExpensesPage() {
     if (!confirmed) return;
 
     try {
-      const res = await fetch(`/api/expenses/${id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        throw new Error("Gagal menghapus pengeluaran");
+        throw new Error(data.error || "Gagal menghapus pengeluaran.");
       }
+
       setExpenses((prev) => prev.filter((e) => e.id !== id));
     } catch (err: any) {
       alert(err.message || "Terjadi kesalahan saat menghapus.");
@@ -60,6 +68,9 @@ export default function ExpensesPage() {
       <div className="d-flex align-items-center justify-content-between mb-3">
         <div>
           <h2 className="fw-bold mb-1 text-gradient">Daftar Pengeluaran</h2>
+          <p className="text-muted mb-0">
+            Menampilkan list nama dan tanggal pengeluaran.
+          </p>
         </div>
         <Link href="/expenses/new">
           <button className="btn btn-gradient-primary">
@@ -69,6 +80,7 @@ export default function ExpensesPage() {
       </div>
 
       {loading && <p>Sedang memuat data...</p>}
+
       {error && (
         <div className="alert alert-danger py-2 small my-2">{error}</div>
       )}
@@ -77,6 +89,11 @@ export default function ExpensesPage() {
         <div className="empty-state card border-0">
           <div className="card-body text-center">
             <p className="mb-2">Belum ada pengeluaran yang tercatat.</p>
+            <Link href="/expenses/new">
+              <button className="btn btn-gradient-primary btn-sm">
+                Tambah pengeluaran pertama
+              </button>
+            </Link>
           </div>
         </div>
       )}
