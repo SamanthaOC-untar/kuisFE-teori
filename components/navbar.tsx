@@ -32,6 +32,11 @@ export default function Navbar() {
                 Pengeluaran
               </Link>
             </li>
+            <li className="nav-item">
+              <Link href="/explore" className="nav-link">
+                Explore
+              </Link>
+            </li>
           </ul>
         </div>
       </div>
